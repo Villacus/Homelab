@@ -1,21 +1,89 @@
 name: homelable
 
 services:
-  homelable:
-    image: ghcr.io/pouzor/homelable:latest
-    container_name: homelable
+  backend:
+    image: ghcr.io/pouzor/homelable-backend:latest
+    container_name: homelable_backend
     restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SQLITE_PATH: /app/data/homelab.db
+    volumes:
+      - ${HOMELABLE_CONFIG_PATH}:/app/data
+    network_mode: host
+    cap_add:
+      - NET_RAW
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "${HOMELABLE_BACKEND_PORT}"
     deploy:
       resources:
         limits:
           cpus: '0.5'
           memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+
+  frontend:
+    image: ghcr.io/pouzor/homelable-frontend:latest
+    container_name: homelable_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-    volumes:
-      - ${HOMELABLE_CONFIG_PATH}:/app/data
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      BACKEND_UPSTREAM: host.docker.internal:${HOMELABLE_BACKEND_PORT}
+    extra_hosts:
+      - host.docker.internal:host-gateway
     ports:
-      - ${HOMELABLE_PORT}:3000
+      - ${HOMELABLE_PORT}:80
+    networks:
+      - homelable
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+
+  mcp:
+    image: ghcr.io/pouzor/homelable-mcp:latest
+    container_name: homelable_mcp
+    restart: unless-stopped
+    depends_on:
+      - backend
+    env_file:
+      - .env
+    environment:
+      BACKEND_URL: http://host.docker.internal:${HOMELABLE_BACKEND_PORT}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - ${HOMELABLE_MCP_PORT}:8001
+    networks:
+      - homelable
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+
+networks:
+  homelable:
+    driver: bridge
