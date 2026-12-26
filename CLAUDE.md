@@ -14,3 +14,7 @@ Whenever documentation is requested or created, it MUST be maintained in the `do
 ## Deployment Conventions
 - See `docs/Convenciones.md` for Docker Compose standards.
 - See `docs/Despliegue.md` for the deployment workflow.
+
+## graphify
+- For questions about the repository, architecture, relationships, or project content, check `graphify-out/graph.json` first with `/graphify query "<question>"` when it exists.
+- After code or documentation changes, run `/graphify --update` to keep the graph current.
